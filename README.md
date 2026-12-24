@@ -119,7 +119,23 @@ O Airflow roda em contêiner (`airflow/docker-compose.yml`, modo `standalone`) e
 | 3. Extremos de chuva | Top 10 dias mais chuvosos; fração dos 100 maiores dias vs. fração do tempo em cada fase ENSO; extremos por mês e por década |
 | 4. Ondulação, vento e temperatura do mar | Energia da ondulação por mês; direção da ondulação e do vento por estação; temperatura do mar por mês; duração média dos episódios de ondulação |
 
-> Capturas de tela: `docs/` (adicionar).
+Versão completa em PDF: [`docs/ubatuba_weather.pdf`](docs/ubatuba_weather.pdf).
+
+**Página 1: histórico climático e sazonalidade**
+
+![Página 1](docs/pagina1_clima.png)
+
+**Página 2: precipitação e ENSO**
+
+![Página 2](docs/pagina2_precipitacao.png)
+
+**Página 3: extremos de chuva**
+
+![Página 3](docs/pagina3_extremos.png)
+
+**Página 4: ondulação, vento e temperatura do mar**
+
+![Página 4](docs/pagina4_ondulacao_vento_sst.png)
 
 ### Critérios e limiares usados nas análises
 
@@ -144,9 +160,10 @@ O episódio de ondulação é definido pela **altura** da onda; a energia é usa
 
 - **Chuva extrema**: a maior parte dos 100 maiores dias do período se concentra de dezembro a abril; julho e agosto não têm nenhum. O maior valor modelado foi de 392 mm em 24 h (22/12/2020).
 - **ENSO e chuva extrema**: a fração dos 100 maiores dias em cada fase (El Niño, La Niña, Neutro) fica muito próxima da fração do tempo que cada fase ocupa. Não há sinal claro de ENSO nesses extremos, o que combina com a literatura sobre o litoral sudeste, que descreve um sinal fraco e inconsistente.
-- **Ondulação**: a energia média é maior em maio e em setembro e menor em fevereiro; os episódios mais longos ocorrem no fim do inverno e na primavera (média de cerca de 87 h em setembro contra cerca de 24 h em fevereiro).
+- **Ondulação**: a energia média é maior em maio e em setembro e menor em fevereiro. Os episódios mais longos ocorrem no fim do inverno e na primavera (média de cerca de 80 h em setembro contra cerca de 24 h em fevereiro).
+- **Direção da ondulação**: só aparecem os setores L, S e SE. O SE predomina no outono e o S é mais frequente no inverno.
+- **Vento**: o setor leste (L) é o predominante em todas as estações, em cerca de 80% dos meses.
 - **Temperatura do mar**: varia em média de cerca de 22 °C (inverno) a cerca de 29 °C (verão).
-- **Vento**: a velocidade média sobe de fevereiro até um pico em setembro; o vento de leste é o setor predominante em todas as estações.
 
 ## Limitações
 
