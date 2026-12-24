@@ -1,0 +1,12 @@
+# Perfil do dbt usado DENTRO do contêiner do Airflow (sem segredos: só o caminho da chave).
+ubatuba_weather:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: service-account
+      project: ubatuba-weather-pipeline
+      dataset: weather_staging
+      location: US
+      threads: 4
+      keyfile: /opt/airflow/keys/gcp.json

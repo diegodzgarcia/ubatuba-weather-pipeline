@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: weather_raw
+    database: ubatuba-weather-pipeline
+    schema: weather_raw
+    tables:
+      - name: weather_hourly
+      - name: marine_hourly
+      - name: sst_hourly
+      - name: enso_index

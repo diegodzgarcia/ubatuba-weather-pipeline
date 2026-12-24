@@ -1,0 +1,30 @@
+# --- Credenciais (NUNCA versionar) ---
+ubatuba-weather-pipeline-*.json
+*.pem
+.env
+.env.*
+keys/
+
+# --- Python ---
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# --- dbt ---
+ubatuba_weather/target/
+ubatuba_weather/logs/
+ubatuba_weather/dbt_packages/
+ubatuba_weather/.user.yml
+
+# --- Logs e temporários ---
+logs/
+*.log
+
+# --- Scripts locais de teste de credencial ---
+test_credentials.py
+
+# --- Sistema / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
