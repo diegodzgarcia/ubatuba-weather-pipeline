@@ -6,16 +6,56 @@ O objetivo é analisar a **sazonalidade** (temperatura, chuva, vento, ondulaçã
 
 ## Arquitetura
 
+Fluxo geral dos dados, da fonte ao dashboard:
+
+```mermaid
+flowchart TD
+    subgraph Fontes
+        A1["Open-Meteo Historical Weather<br/>ERA5, horário, desde 1950"]
+        A2["Open-Meteo Marine<br/>ondulação, desde dez/2021"]
+        A3["Open-Meteo Marine<br/>temperatura do mar, desde dez/2022"]
+        A4["NOAA CPC<br/>índice RONI (ENSO)"]
+    end
+
+    subgraph Ingestão
+        B1["backfill_*.py<br/>carga histórica única"]
+        B2["Airflow: ingest_weather, ingest_marine, ingest_sst<br/>carga incremental diária"]
+        B3["fetch_enso_seed.py<br/>classifica fases ENSO"]
+    end
+
+    subgraph BigQuery
+        C1[("weather_raw<br/>weather_hourly, marine_hourly,<br/>sst_hourly, enso_index")]
+        C2[("weather_staging<br/>views stg_*")]
+        C3[("weather_marts<br/>tabelas mart_* e dim_date")]
+    end
+
+    D["dbt run + dbt test<br/>orquestrados pelo Airflow"]
+    E["Power BI Desktop<br/>4 páginas de análise"]
+
+    A1 --> B1
+    A2 --> B1
+    A3 --> B1
+    A1 --> B2
+    A2 --> B2
+    A3 --> B2
+    A4 --> B3
+    B1 --> C1
+    B2 --> C1
+    B3 --> C1
+    C1 --> D
+    D --> C2
+    C2 --> C3
+    C3 --> E
+```
+
+Fluxo da DAG `ubatuba_weather_daily` (todo dia às 06h):
+
 ```mermaid
 flowchart LR
-    A[Open-Meteo<br/>Weather API ERA5] --> D
-    B[Open-Meteo<br/>Marine API] --> D
-    C[NOAA RONI<br/>índice ENSO] --> D
-    D[(BigQuery<br/>weather_raw)] --> E[dbt Core<br/>staging + marts]
-    E --> F[(BigQuery<br/>weather_staging / weather_marts)]
-    F --> G[Power BI]
-    H[Airflow<br/>DAG diária] -. orquestra .-> D
-    H -. orquestra .-> E
+    I1[ingest_weather] --> R[dbt_run]
+    I2[ingest_marine] --> R
+    I3[ingest_sst] --> R
+    R --> T[dbt_test]
 ```
 
 | Camada | Tecnologia | O que faz |
@@ -74,12 +114,31 @@ O Airflow roda em contêiner (`airflow/docker-compose.yml`, modo `standalone`) e
 
 | Página | Conteúdo |
 |---|---|
-| 1. Histórico climático e sazonalidade | Temperatura média/máxima/mínima por mês, anomalia por fase ENSO, mapa de calor ano × mês, tendência anual |
-| 2. Precipitação e ENSO | Chuva média por mês, anomalia (%) vs. Neutro, mapa de calor, total anual |
-| 3. Extremos de chuva | Top 10 dias mais chuvosos, comparação entre a fração dos 100 maiores dias e a fração do tempo em cada fase ENSO, extremos por mês e por década |
-| 4. Ondulação, vento e temperatura do mar | Energia da ondulação por mês, direção da ondulação e do vento por estação, SST por mês, duração média dos episódios de ondulação |
+| 1. Histórico climático e sazonalidade | Temperatura média, máxima e mínima por mês; anomalia de temperatura por fase ENSO; mapa de calor ano × mês; tendência anual |
+| 2. Precipitação e ENSO | Chuva média por mês; anomalia de chuva (%) por fase ENSO; mapa de calor ano × mês; total anual |
+| 3. Extremos de chuva | Top 10 dias mais chuvosos; fração dos 100 maiores dias vs. fração do tempo em cada fase ENSO; extremos por mês e por década |
+| 4. Ondulação, vento e temperatura do mar | Energia da ondulação por mês; direção da ondulação e do vento por estação; temperatura do mar por mês; duração média dos episódios de ondulação |
 
 > Capturas de tela: `docs/` (adicionar).
+
+### Critérios e limiares usados nas análises
+
+| Conceito | Como foi definido |
+|---|---|
+| **Fase ENSO** | Índice RONI (NOAA). **El Niño**: RONI ≥ +0,5 °C em pelo menos 5 trimestres móveis consecutivos. **La Niña**: RONI ≤ −0,5 °C em pelo menos 5 trimestres consecutivos. Demais períodos: **Neutro**. Cada mês recebe a fase do trimestre móvel centrado nele. |
+| **Estações do ano** | Por mês calendário (hemisfério sul): verão dez–fev, outono mar–mai, inverno jun–ago, primavera set–nov. |
+| **Anomalia vs. Neutro** | Média da fase (El Niño ou La Niña) menos a média do Neutro. Temperatura em °C; chuva em %, calculada como (fase − Neutro) / Neutro, porque o ciclo sazonal torna 30 mm muito diferentes em janeiro e em agosto. |
+| **Dia de chuva extrema** | Soma da precipitação horária em um dia calendário (24 h). A página 3 usa os **100 maiores dias** da série, de 1950 em diante. |
+| **Comparação dos extremos com o ENSO** | Fração dos 100 maiores dias em cada fase ENSO, comparada com a fração dos meses da série em cada fase (corrige a diferença de duração entre as fases). |
+| **Setores de direção** | 8 setores de 45°: N (337,5°–22,5°), NE (22,5°–67,5°), L (67,5°–112,5°), SE (112,5°–157,5°), S (157,5°–202,5°), SO (202,5°–247,5°), O (247,5°–292,5°), NO (292,5°–337,5°). |
+| **Direção predominante do mês** | Setor com mais horas no mês (vento ou ondulação). Em cada estação, a matriz conta quantos meses tiveram aquele setor como predominante. |
+| **Energia da ondulação** | Altura do swell² (m²) × período do swell (s), em m²·s. É uma métrica contínua, sem classes. |
+| **Episódio de ondulação** | Sequência de horas consecutivas com altura de swell **≥ 0,86 m**. O episódio começa quando a altura passa do limiar e termina quando cai abaixo dele. |
+| **Duração do episódio** | Número de horas do episódio. Episódios com **menos de 4 horas** são marcados como ruído (`is_noise`) e ficam fora da duração média exibida. |
+| **Rotação de direção** | O episódio é marcado como "rotacionado" quando o setor de direção da primeira hora difere do da última. |
+| **Ano completo** | Os gráficos anuais mostram apenas anos com dados nos 12 meses. |
+
+O episódio de ondulação é definido pela **altura** da onda; a energia é usada para descrever a intensidade, sem servir de corte. O limiar de 0,86 m é uma escolha de projeto e pode ser ajustado em `ubatuba_weather/models/marts/mart_swell_episodes.sql`.
 
 ## Principais observações
 
